@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Easy Split - Expense Manager</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <!-- Loader -->
+    <div id="loader" class="loader">
+        <img src="loader.svg" alt="Loading" class="loader-logo">
+        <p>Loading Easy Split...</p>
+    </div>
+
+    <!-- Login Page -->
+    <div id="loginPage" class="page active">
+        <div class="auth-container">
+            <h2>Welcome Back</h2>
+            <form id="loginForm">
+                <input type="email" placeholder="Email" required>
+                <input type="password" placeholder="Password" required>
+                <button type="submit" class="btn-primary">Login</button>
+            </form>
+            <p>Don't have an account? <a href="#" onclick="showPage('signupPage')">Sign up</a></p>
+        </div>
+    </div>
+
+    <!-- Signup Page -->
+    <div id="signupPage" class="page">
+        <div class="auth-container">
+            <h2>Create Account</h2>
+            <form id="signupForm">
+                <input type="text" placeholder="Full Name" required>
+                <input type="email" placeholder="Email" required>
+                <input type="password" placeholder="Password" required>
+                <button type="submit" class="btn-primary">Sign Up</button>
+            </form>
+            <p>Already have an account? <a href="#" onclick="showPage('loginPage')">Login</a></p>
+        </div>
+    </div>
+
+    <!-- Dashboard -->
+    <div id="dashboardPage" class="page">
+        <nav class="navbar">
+            <div class="nav-brand">
+                <img src="logo.svg" alt="Easy Split" class="logo">
+                Easy Split
+            </div>
+            <div class="nav-menu">
+                <a href="#" onclick="showPage('dashboardPage')" class="nav-link active">Dashboard</a>
+                <a href="#" onclick="showPage('groupsPage')" class="nav-link">Groups</a>
+                <a href="#" onclick="showPage('historyPage')" class="nav-link">History</a>
+                <a href="#" onclick="showPage('statsPage')" class="nav-link">Stats</a>
+                <a href="#" onclick="logout()" class="nav-link">Logout</a>
+                <div class="theme-toggle" onclick="toggleTheme()">
+                    <span id="themeIcon">🌙</span>
+                </div>
+            </div>
+        </nav>
+        <div class="dashboard-content">
+            <div class="dashboard-header">
+                <h2>Dashboard</h2>
+                <button onclick="showPage('addExpensePage')" class="btn-primary">Add Expense</button>
+            </div>
+            <div class="dashboard-cards">
+                <div class="card">
+                    <h3>Total Expenses</h3>
+                    <div class="card-value" id="totalExpenses">₹0.00</div>
+                </div>
+                <div class="card">
+                    <h3>You Owe</h3>
+                    <div class="card-value red" id="youOwe">₹0.00</div>
+                </div>
+                <div class="card">
+                    <h3>You're Owed</h3>
+                    <div class="card-value green" id="youreOwed">₹0.00</div>
+                </div>
+            </div>
+            <div class="charts-section">
+                <div class="chart-container">
+                    <h3>Monthly Expenses (Bar Chart)</h3>
+                    <canvas id="barChart"></canvas>
+                </div>
+                <div class="chart-container">
+                    <h3>Category Breakdown (Pie Chart)</h3>
+                    <canvas id="pieChart"></canvas>
+                </div>
+            </div>
+            <div class="charts-section">
+                <div class="chart-container">
+                    <h3>Group Expenses (Circle Chart)</h3>
+                    <canvas id="circleChart"></canvas>
+                </div>
+                <div class="chart-container">
+                    <h3>Weekly Trends</h3>
+                    <canvas id="lineChart"></canvas>
+                </div>
+            </div>
+            <div class="recent-expenses">
+                <h3>Recent Expenses</h3>
+                <div id="recentExpensesList"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Groups Page -->
+    <div id="groupsPage" class="page">
+        <nav class="navbar">
+            <div class="nav-brand">
+                <img src="logo.svg" alt="Easy Split" class="logo">
+                Easy Split
+            </div>
+            <div class="nav-menu">
+                <a href="#" onclick="showPage('dashboardPage')" class="nav-link">Dashboard</a>
+                <a href="#" onclick="showPage('groupsPage')" class="nav-link active">Groups</a>
+                <a href="#" onclick="showPage('historyPage')" class="nav-link">History</a>
+                <a href="#" onclick="showPage('statsPage')" class="nav-link">Stats</a>
+                <a href="#" onclick="logout()" class="nav-link">Logout</a>
+                <div class="theme-toggle" onclick="toggleTheme()">
+                    <span id="themeIcon2">🌙</span>
+                </div>
+            </div>
+        </nav>
+        <div class="page-content">
+            <div class="page-header">
+                <h2>Groups</h2>
+                <button onclick="showCreateGroup()" class="btn-primary">Create Group</button>
+            </div>
+            <div id="groupsList"></div>
+        </div>
+    </div>
+
+    <!-- Add Expense Page -->
+    <div id="addExpensePage" class="page">
+        <nav class="navbar">
+            <div class="nav-brand">
+                <img src="logo.svg" alt="Easy Split" class="logo">
+                Easy Split
+            </div>
+            <div class="nav-actions">
+                <div class="theme-toggle" onclick="toggleTheme()">
+                    <span id="themeIcon4">🌙</span>
+                </div>
+                <button onclick="showPage('dashboardPage')" class="btn-secondary">Back</button>
+            </div>
+        </nav>
+        <div class="page-content centered">
+            <div class="form-container">
+                <h2>Add Expense</h2>
+                <form id="expenseForm">
+                    <input type="text" id="description" placeholder="Expense description" required>
+                    <input type="number" id="amount" placeholder="Amount" step="0.01" required>
+                    <input type="date" id="expenseDate">
+                    <select id="groupSelect" required>
+                        <option value="">Select Group</option>
+                    </select>
+                    <select id="category" required>
+                        <option value="">Select Category</option>
+                        <option value="Food">🍕 Food</option>
+                        <option value="Transport">🚗 Transport</option>
+                        <option value="Entertainment">🎬 Entertainment</option>
+                        <option value="Shopping">🛍️ Shopping</option>
+                        <option value="Bills">💡 Bills</option>
+                        <option value="Other">📦 Other</option>
+                    </select>
+                    <input type="text" id="paidBy" placeholder="Paid by" required>
+                    <textarea id="notes" placeholder="Notes (optional)" rows="2"></textarea>
+                    <button type="submit" class="btn-primary">Add Expense</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- History Page -->
+    <div id="historyPage" class="page">
+        <nav class="navbar">
+            <div class="nav-brand">
+                <img src="logo.svg" alt="Easy Split" class="logo">
+                Easy Split
+            </div>
+            <div class="nav-menu">
+                <a href="#" onclick="showPage('dashboardPage')" class="nav-link">Dashboard</a>
+                <a href="#" onclick="showPage('groupsPage')" class="nav-link">Groups</a>
+                <a href="#" onclick="showPage('historyPage')" class="nav-link active">History</a>
+                <a href="#" onclick="showPage('statsPage')" class="nav-link">Stats</a>
+                <a href="#" onclick="logout()" class="nav-link">Logout</a>
+                <div class="theme-toggle" onclick="toggleTheme()">
+                    <span id="themeIcon3">🌙</span>
+                </div>
+            </div>
+        </nav>
+        <div class="page-content">
+            <div class="history-header">
+                <h2>Expense History</h2>
+                <div class="history-controls">
+                    <input type="text" id="searchInput" placeholder="Search expenses...">
+                    <select id="categoryFilter">
+                        <option value="">All Categories</option>
+                        <option value="Food">Food</option>
+                        <option value="Transport">Transport</option>
+                        <option value="Entertainment">Entertainment</option>
+                        <option value="Shopping">Shopping</option>
+                        <option value="Bills">Bills</option>
+                        <option value="Other">Other</option>
+                    </select>
+                    <select id="sortBy">
+                        <option value="date">Sort by Date</option>
+                        <option value="amount">Sort by Amount</option>
+                        <option value="category">Sort by Category</option>
+                    </select>
+                </div>
+            </div>
+            <div id="historyList"></div>
+        </div>
+    </div>
+
+
+
+    <!-- Statistics Page -->
+    <div id="statsPage" class="page">
+        <nav class="navbar">
+            <div class="nav-brand">
+                <img src="logo.svg" alt="Easy Split" class="logo">
+                Easy Split
+            </div>
+            <div class="nav-menu">
+                <a href="#" onclick="showPage('dashboardPage')" class="nav-link">Dashboard</a>
+                <a href="#" onclick="showPage('groupsPage')" class="nav-link">Groups</a>
+                <a href="#" onclick="showPage('historyPage')" class="nav-link">History</a>
+                <a href="#" onclick="showPage('statsPage')" class="nav-link active">Stats</a>
+                <a href="#" onclick="logout()" class="nav-link">Logout</a>
+                <div class="theme-toggle" onclick="toggleTheme()">
+                    <span id="themeIcon5">🌙</span>
+                </div>
+            </div>
+        </nav>
+        <div class="page-content">
+            <h2>Statistics</h2>
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <h3>This Month</h3>
+                    <div class="stat-value" id="monthlyTotal">₹0.00</div>
+                </div>
+                <div class="stat-card">
+                    <h3>Average per Day</h3>
+                    <div class="stat-value" id="dailyAverage">₹0.00</div>
+                </div>
+                <div class="stat-card">
+                    <h3>Top Category</h3>
+                    <div class="stat-value" id="topCategory">-</div>
+                </div>
+                <div class="stat-card">
+                    <h3>Total Groups</h3>
+                    <div class="stat-value" id="totalGroups">0</div>
+                </div>
+            </div>
+            <div class="export-section">
+                <h3>Export Data</h3>
+                <button onclick="app.exportToCSV()" class="btn-primary">Export to CSV</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit Expense Modal -->
+    <div id="editExpenseModal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeModal()">&times;</span>
+            <h3>Edit Expense</h3>
+            <form id="editExpenseForm">
+                <input type="text" id="editDescription" placeholder="Expense description" required>
+                <input type="number" id="editAmount" placeholder="Amount" step="0.01" required>
+                <select id="editCategory" required>
+                    <option value="Food">🍕 Food</option>
+                    <option value="Transport">🚗 Transport</option>
+                    <option value="Entertainment">🎬 Entertainment</option>
+                    <option value="Shopping">🛍️ Shopping</option>
+                    <option value="Bills">💡 Bills</option>
+                    <option value="Other">📦 Other</option>
+                </select>
+                <textarea id="editNotes" placeholder="Notes (optional)" rows="2"></textarea>
+                <button type="submit" class="btn-primary">Update Expense</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Create Group Modal -->
+    <div id="createGroupModal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeModal()">&times;</span>
+            <h3>Create New Group</h3>
+            <form id="createGroupForm">
+                <input type="text" placeholder="Group Name" required>
+                <input type="text" placeholder="Members (comma separated)" required>
+                <button type="submit" class="btn-primary">Create Group</button>
+            </form>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
