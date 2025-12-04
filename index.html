@@ -98,6 +98,14 @@
                     <canvas id="lineChart"></canvas>
                 </div>
             </div>
+            <div class="balances-section">
+                <h3 class="collapsible-header" onclick="toggleBalances()">
+                    <span>Who Owes Whom</span>
+                    <span class="caret" id="balancesCaret">▼</span>
+                </h3>
+                <div id="balancesPreview" class="balances-preview"></div>
+                <div id="balancesList" class="balances-details collapsed"></div>
+            </div>
             <div class="recent-expenses">
                 <h3>Recent Expenses</h3>
                 <div id="recentExpensesList"></div>
@@ -167,6 +175,7 @@
                     </select>
                     <input type="text" id="paidBy" placeholder="Paid by" required>
                     <textarea id="notes" placeholder="Notes (optional)" rows="2"></textarea>
+                    <button type="button" onclick="showSplitDetails()" class="btn-secondary">Split Details</button>
                     <button type="submit" class="btn-primary">Add Expense</button>
                 </form>
             </div>
@@ -217,6 +226,43 @@
     </div>
 
 
+
+    <!-- Split Details Page -->
+    <div id="splitDetailsPage" class="page">
+        <nav class="navbar">
+            <div class="nav-brand">
+                <img src="logo.svg" alt="Easy Split" class="logo">
+                Easy Split
+            </div>
+            <div class="nav-actions">
+                <div class="theme-toggle" onclick="toggleTheme()">
+                    <span id="themeIcon6">🌙</span>
+                </div>
+                <button onclick="showPage('addExpensePage')" class="btn-secondary">Back</button>
+            </div>
+        </nav>
+        <div class="page-content centered">
+            <div class="form-container">
+                <h2>Split Details</h2>
+                <div class="split-info">
+                    <div class="split-summary">
+                        <h3 id="splitExpenseTitle">Expense: -</h3>
+                        <p id="splitTotalAmount">Total: ₹0.00</p>
+                        <p id="splitGroupInfo">Group: -</p>
+                    </div>
+                </div>
+                <div class="split-options">
+                    <label><input type="radio" name="splitType" value="equal" checked> Split Equally</label>
+                    <label><input type="radio" name="splitType" value="custom"> Custom Split</label>
+                </div>
+                <div id="splitMembersList"></div>
+                <div class="split-actions">
+                    <button onclick="applySplitDetails()" class="btn-primary">Apply Split</button>
+                    <button onclick="showPage('addExpensePage')" class="btn-secondary">Cancel</button>
+                </div>
+            </div>
+        </div>
+    </div>
 
     <!-- Statistics Page -->
     <div id="statsPage" class="page">

@@ -16,6 +16,9 @@ A modern, responsive web application for splitting expenses among friends and gr
 
 ### 💸 Expense Tracking
 - Add expenses with categories
+- **Detailed Split Management** - Custom split amounts per member
+- Equal or custom split options
+- View split breakdown for each expense
 - Edit existing expenses
 - Remove expenses
 - Date picker for custom dates
@@ -92,12 +95,17 @@ easy-split/
   - Category
   - Who paid
   - Optional notes
+- **Click "Split Details"** to customize how the expense is split:
+  - Choose equal split (default)
+  - Or set custom amounts for each member
+  - Real-time validation ensures amounts match total
 
 ### 4. **Track & Analyze**
 - View dashboard for overview
+- **View detailed split breakdown** for each expense
 - Check Statistics page for detailed analytics
 - Use History page to search and filter expenses
-- Export data as CSV for external analysis
+- Export data as CSV with individual share amounts
 
 ### 5. **Manage Data**
 - Edit expenses using the pencil icon
@@ -113,6 +121,13 @@ easy-split/
 - **LocalStorage** - Data persistence
 
 ## 💡 Key Features Explained
+
+### Split Details Management
+- **Equal Split**: Automatically divides expenses equally among all group members
+- **Custom Split**: Set specific amounts for each member
+- **Real-time Validation**: Ensures split amounts match the total expense
+- **Visual Breakdown**: View exactly how much each person owes for any expense
+- **Balance Calculation**: Accurate tracking of who owes what based on actual split amounts
 
 ### Currency Support
 - Uses Indian Rupee (₹) symbol
@@ -160,13 +175,15 @@ Predefined expense categories with icons:
 - Daily average expenses
 - Top spending category
 - Total number of groups
+- Individual share amounts in CSV exports
 
 ## 🔒 Privacy & Security
 
 - **Local Storage Only** - No data sent to external servers
-- **Client-Side Processing** - All calculations done locally
+- **Client-Side Processing** - All calculations and split details done locally
 - **No Tracking** - No analytics or tracking scripts
 - **Secure** - Data stays on your device
+- **Detailed Records** - Complete split history maintained locally
 
 ## 🤝 Contributing
 

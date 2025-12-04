@@ -4,6 +4,7 @@ class EasySplitApp {
         this.users = JSON.parse(localStorage.getItem('users')) || [];
         this.groups = JSON.parse(localStorage.getItem('groups')) || [];
         this.expenses = JSON.parse(localStorage.getItem('expenses')) || [];
+        this.currentSplit = null;
         this.barChart = null;
         this.pieChart = null;
         this.circleChart = null;
@@ -70,7 +71,7 @@ class EasySplitApp {
         // Load page-specific content
         switch(pageId) {
             case 'dashboardPage':
-                this.loadDashboard();
+                setTimeout(() => this.loadDashboard(), 100);
                 break;
             case 'groupsPage':
                 this.loadGroups();
@@ -83,6 +84,9 @@ class EasySplitApp {
                 break;
             case 'statsPage':
                 this.loadStats();
+                break;
+            case 'splitDetailsPage':
+                this.loadSplitDetails();
                 break;
         }
     }
@@ -176,12 +180,14 @@ class EasySplitApp {
             addedBy: this.currentUser.name,
             date: new Date(expenseDate).toLocaleDateString(),
             notes,
-            timestamp: new Date(expenseDate).getTime()
+            timestamp: new Date(expenseDate).getTime(),
+            splitDetails: this.currentSplit || this.createEqualSplit(group.members, amount)
         };
         
         this.expenses.push(expense);
         localStorage.setItem('expenses', JSON.stringify(this.expenses));
         
+        this.currentSplit = null;
         e.target.reset();
         this.showPage('dashboardPage');
     }
@@ -196,7 +202,7 @@ class EasySplitApp {
         let youreOwed = 0;
         
         // Calculate balances
-        const balances = this.calculateUserBalances();
+        const balances = this.calculateDetailedUserBalances();
         const userBalance = balances[this.currentUser.name] || 0;
         
         if (userBalance < 0) {
@@ -223,9 +229,21 @@ class EasySplitApp {
                 </div>
                 <div class="expense-details">
                     ${expense.category || 'Other'} • ${expense.groupName} • Paid by: ${expense.paidBy} • ${expense.date}
+                    <div class="split-info">
+                        Your share: ₹${expense.splitDetails ? 
+                            (expense.splitDetails.find(s => s.member === this.currentUser.name)?.amount || 0).toFixed(2) :
+                            (expense.amount / expense.participants.length).toFixed(2)
+                        }
+                    </div>
                 </div>
             </div>
         `).join('') || '<p>No expenses yet</p>';
+        
+        // Add split details to recent expenses
+        this.addSplitDetailsToExpenses();
+        
+        // Load detailed balances
+        this.loadDetailedBalances();
         
         this.updateCharts();
     }
@@ -296,6 +314,35 @@ class EasySplitApp {
             expense.participants.forEach(person => {
                 balances[person] -= sharePerPerson;
             });
+        });
+        
+        return balances;
+    }
+    
+    calculateDetailedUserBalances() {
+        const balances = {};
+        
+        this.expenses.forEach(expense => {
+            // Initialize balances for all participants
+            expense.participants.forEach(person => {
+                if (!balances[person]) balances[person] = 0;
+            });
+            
+            // Add the full amount to the person who paid
+            balances[expense.paidBy] += expense.amount;
+            
+            // Subtract each person's share based on split details
+            if (expense.splitDetails) {
+                expense.splitDetails.forEach(split => {
+                    balances[split.member] -= split.amount;
+                });
+            } else {
+                // Fallback to equal split if no split details
+                const sharePerPerson = expense.amount / expense.participants.length;
+                expense.participants.forEach(person => {
+                    balances[person] -= sharePerPerson;
+                });
+            }
         });
         
         return balances;
@@ -581,6 +628,9 @@ class EasySplitApp {
                 <div class="expense-details">
                     ${expense.category || 'Other'} • ${expense.groupName} • ${expense.paidBy} • ${expense.date}
                     ${expense.notes ? '<br><em>' + expense.notes + '</em>' : ''}
+                    <div class="split-details-summary">
+                        <button onclick="app.viewSplitDetails(${expense.id})" class="btn-split-view">View Split</button>
+                    </div>
                 </div>
             </div>
         `).join('') || '<p>No expenses found</p>';
@@ -615,16 +665,153 @@ class EasySplitApp {
         ).length;
     }
     
+    addSplitDetailsToExpenses() {
+        // This method can be used to add split details display to existing expenses
+    }
+    
+    loadDetailedBalances() {
+        const balances = this.calculateDetailedUserBalances();
+        const settlements = this.calculateSettlements(balances);
+        
+        const balancesList = document.getElementById('balancesList');
+        const balancesPreview = document.getElementById('balancesPreview');
+        
+        if (settlements.length === 0) {
+            balancesPreview.innerHTML = '<p class="no-balances">All settled up! 🎉</p>';
+            balancesList.innerHTML = '';
+            return;
+        }
+        
+        // Preview: Show only count
+        balancesPreview.innerHTML = `<p class="balance-summary">${settlements.length} pending settlement${settlements.length > 1 ? 's' : ''}</p>`;
+        
+        // Detailed view
+        balancesList.innerHTML = settlements.map(settlement => `
+            <div class="balance-detail">
+                <div class="balance-info">
+                    <span class="debtor">${settlement.from}</span>
+                    <span class="arrow">owes</span>
+                    <span class="creditor">${settlement.to}</span>
+                </div>
+                <div class="balance-amount">₹${settlement.amount.toFixed(2)}</div>
+            </div>
+        `).join('');
+    }
+    
+    toggleBalances() {
+        const balancesList = document.getElementById('balancesList');
+        const caret = document.getElementById('balancesCaret');
+        
+        if (balancesList.classList.contains('collapsed')) {
+            balancesList.classList.remove('collapsed');
+            caret.textContent = '▲';
+        } else {
+            balancesList.classList.add('collapsed');
+            caret.textContent = '▼';
+        }
+    }
+    
+    calculateSettlements(balances) {
+        const settlements = [];
+        const debtors = [];
+        const creditors = [];
+        
+        // Separate debtors and creditors
+        Object.entries(balances).forEach(([person, balance]) => {
+            if (balance < -0.01) {
+                debtors.push({ person, amount: Math.abs(balance) });
+            } else if (balance > 0.01) {
+                creditors.push({ person, amount: balance });
+            }
+        });
+        
+        // Calculate settlements
+        let i = 0, j = 0;
+        while (i < debtors.length && j < creditors.length) {
+            const debt = debtors[i].amount;
+            const credit = creditors[j].amount;
+            const settleAmount = Math.min(debt, credit);
+            
+            settlements.push({
+                from: debtors[i].person,
+                to: creditors[j].person,
+                amount: settleAmount
+            });
+            
+            debtors[i].amount -= settleAmount;
+            creditors[j].amount -= settleAmount;
+            
+            if (debtors[i].amount < 0.01) i++;
+            if (creditors[j].amount < 0.01) j++;
+        }
+        
+        return settlements;
+    }
+    
+    viewSplitDetails(expenseId) {
+        const expense = this.expenses.find(e => e.id === expenseId);
+        if (!expense || !expense.splitDetails) return;
+        
+        const modal = document.createElement('div');
+        modal.className = 'modal split-modal';
+        modal.style.display = 'block';
+        modal.innerHTML = `
+            <div class="modal-content split-modal-content">
+                <span class="close" onclick="this.parentElement.parentElement.remove()">&times;</span>
+                <div class="split-modal-header">
+                    <h3>Split Details</h3>
+                    <p class="expense-title">${expense.description}</p>
+                </div>
+                <div class="split-modal-body">
+                    <div class="expense-summary">
+                        <div class="summary-item">
+                            <span class="label">Total Amount:</span>
+                            <span class="value">₹${expense.amount.toFixed(2)}</span>
+                        </div>
+                        <div class="summary-item">
+                            <span class="label">Paid by:</span>
+                            <span class="value">${expense.paidBy}</span>
+                        </div>
+                        <div class="summary-item">
+                            <span class="label">Date:</span>
+                            <span class="value">${expense.date}</span>
+                        </div>
+                    </div>
+                    <div class="split-breakdown-section">
+                        <h4>How it's split:</h4>
+                        <div class="split-members">
+                            ${expense.splitDetails.map(split => `
+                                <div class="split-member-item">
+                                    <div class="member-info">
+                                        <span class="member-name">${split.member}</span>
+                                        ${split.member === expense.paidBy ? '<span class="paid-badge">Paid</span>' : ''}
+                                    </div>
+                                    <span class="member-amount">₹${split.amount.toFixed(2)}</span>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(modal);
+    }
+    
     exportToCSV() {
         const userExpenses = this.expenses.filter(e => 
             e.participants.includes(this.currentUser.name)
         );
         
         const csv = [
-            ['Date', 'Description', 'Amount', 'Category', 'Group', 'Paid By', 'Notes'],
-            ...userExpenses.map(e => [
-                e.date, e.description, e.amount, e.category, e.groupName, e.paidBy, e.notes || ''
-            ])
+            ['Date', 'Description', 'Amount', 'Category', 'Group', 'Paid By', 'Your Share', 'Notes'],
+            ...userExpenses.map(e => {
+                const userShare = e.splitDetails ? 
+                    (e.splitDetails.find(s => s.member === this.currentUser.name)?.amount || 0) :
+                    (e.amount / e.participants.length);
+                return [
+                    e.date, e.description, e.amount, e.category, e.groupName, e.paidBy, userShare.toFixed(2), e.notes || ''
+                ];
+            })
         ].map(row => row.join(',')).join('\n');
         
         const blob = new Blob([csv], { type: 'text/csv' });
@@ -643,6 +830,146 @@ class EasySplitApp {
             case 'historyPage': this.loadHistory(); break;
             case 'statsPage': this.loadStats(); break;
         }
+    }
+    
+    createEqualSplit(members, amount) {
+        const sharePerPerson = amount / members.length;
+        return members.map(member => ({
+            member,
+            amount: sharePerPerson
+        }));
+    }
+
+    loadSplitDetails() {
+        const description = document.getElementById('description').value || 'New Expense';
+        const amount = parseFloat(document.getElementById('amount').value) || 0;
+        const groupId = parseInt(document.getElementById('groupSelect').value);
+        
+        if (!groupId) {
+            alert('Please select a group first');
+            this.showPage('addExpensePage');
+            return;
+        }
+        
+        const group = this.groups.find(g => g.id === groupId);
+        if (!group) {
+            alert('Group not found');
+            this.showPage('addExpensePage');
+            return;
+        }
+        
+        document.getElementById('splitExpenseTitle').textContent = `Expense: ${description}`;
+        document.getElementById('splitTotalAmount').textContent = `Total: ₹${amount.toFixed(2)}`;
+        document.getElementById('splitGroupInfo').textContent = `Group: ${group.name}`;
+        
+        this.renderSplitMembers(group.members, amount);
+        
+        // Add event listeners for split type change
+        document.querySelectorAll('input[name="splitType"]').forEach(radio => {
+            radio.addEventListener('change', () => this.handleSplitTypeChange(group.members, amount));
+        });
+    }
+    
+    renderSplitMembers(members, totalAmount) {
+        const splitType = document.querySelector('input[name="splitType"]:checked').value;
+        const sharePerPerson = totalAmount / members.length;
+        
+        const membersList = document.getElementById('splitMembersList');
+        membersList.innerHTML = members.map(member => {
+            const currentAmount = this.currentSplit ? 
+                (this.currentSplit.find(s => s.member === member)?.amount || sharePerPerson) : 
+                sharePerPerson;
+            
+            return `
+                <div class="split-member">
+                    <span class="member-name">${member}</span>
+                    <div class="member-split">
+                        ${splitType === 'equal' ? 
+                            `<span class="split-amount">₹${sharePerPerson.toFixed(2)}</span>` :
+                            `<input type="number" class="split-input" data-member="${member}" 
+                                   value="${currentAmount.toFixed(2)}" step="0.01" min="0">`
+                        }
+                    </div>
+                </div>
+            `;
+        }).join('');
+        
+        if (splitType === 'custom') {
+            membersList.innerHTML += `
+                <div class="split-summary">
+                    <div class="split-total">
+                        <strong>Total: <span id="splitCalculatedTotal">₹${totalAmount.toFixed(2)}</span></strong>
+                        <span id="splitDifference"></span>
+                    </div>
+                </div>
+            `;
+            
+            // Add event listeners for custom split inputs
+            document.querySelectorAll('.split-input').forEach(input => {
+                input.addEventListener('input', () => this.updateSplitCalculation(totalAmount));
+            });
+            
+            this.updateSplitCalculation(totalAmount);
+        }
+    }
+    
+    handleSplitTypeChange(members, amount) {
+        this.renderSplitMembers(members, amount);
+    }
+    
+    updateSplitCalculation(totalAmount) {
+        const inputs = document.querySelectorAll('.split-input');
+        let calculatedTotal = 0;
+        
+        inputs.forEach(input => {
+            calculatedTotal += parseFloat(input.value) || 0;
+        });
+        
+        document.getElementById('splitCalculatedTotal').textContent = `₹${calculatedTotal.toFixed(2)}`;
+        
+        const difference = calculatedTotal - totalAmount;
+        const diffElement = document.getElementById('splitDifference');
+        
+        if (Math.abs(difference) < 0.01) {
+            diffElement.textContent = '✓ Balanced';
+            diffElement.className = 'balanced';
+        } else {
+            diffElement.textContent = `${difference > 0 ? '+' : ''}₹${difference.toFixed(2)}`;
+            diffElement.className = difference > 0 ? 'over' : 'under';
+        }
+    }
+    
+    applySplitDetails() {
+        const splitType = document.querySelector('input[name="splitType"]:checked').value;
+        const totalAmount = parseFloat(document.getElementById('amount').value) || 0;
+        const groupId = parseInt(document.getElementById('groupSelect').value);
+        const group = this.groups.find(g => g.id === groupId);
+        
+        if (splitType === 'equal') {
+            this.currentSplit = this.createEqualSplit(group.members, totalAmount);
+        } else {
+            const inputs = document.querySelectorAll('.split-input');
+            let calculatedTotal = 0;
+            const customSplit = [];
+            
+            inputs.forEach(input => {
+                const amount = parseFloat(input.value) || 0;
+                calculatedTotal += amount;
+                customSplit.push({
+                    member: input.dataset.member,
+                    amount: amount
+                });
+            });
+            
+            if (Math.abs(calculatedTotal - totalAmount) > 0.01) {
+                alert(`Split amounts don't match total. Difference: ₹${(calculatedTotal - totalAmount).toFixed(2)}`);
+                return;
+            }
+            
+            this.currentSplit = customSplit;
+        }
+        
+        this.showPage('addExpensePage');
     }
     
     logout() {
@@ -669,6 +996,18 @@ function logout() {
     app.logout();
 }
 
+function showSplitDetails() {
+    app.showPage('splitDetailsPage');
+}
+
+function applySplitDetails() {
+    app.applySplitDetails();
+}
+
+function toggleBalances() {
+    app.toggleBalances();
+}
+
 function toggleTheme() {
     const currentTheme = document.documentElement.getAttribute('data-theme');
     const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
@@ -677,7 +1016,7 @@ function toggleTheme() {
     localStorage.setItem('theme', newTheme);
     
     // Update all theme icons
-    const icons = ['themeIcon', 'themeIcon2', 'themeIcon3', 'themeIcon4', 'themeIcon5'];
+    const icons = ['themeIcon', 'themeIcon2', 'themeIcon3', 'themeIcon4', 'themeIcon5', 'themeIcon6'];
     icons.forEach(id => {
         const icon = document.getElementById(id);
         if (icon) {
